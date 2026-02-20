@@ -459,7 +459,7 @@ Function GetEmuToken { #For connecting to D2Emu for TZ and/or DClone data
 		}Else {
 			write-host "  Getting D2Emu AES key..."
 			$AES = invoke-restmethod https://d2emu.com/api/v1/shupertoken/aes -TimeoutSec 5
-			write-host "  Getting D2Emu AES key..."
+			write-host "  Getting D2Emu Token..."
 			$EncryptedToken = (invoke-restmethod https://d2emu.com/api/v1/shupertoken/token -TimeoutSec 5).token
 		}
 		$Key = $AES.key
@@ -3746,7 +3746,7 @@ Function Processing {
 			Else {# if token isn't stored as a secure string due to ConvertPlainTextSecrets being set to false.
 				$Token = $Script:AccountChoice.Token
 			}
-			$Entropy = @(0xc8, 0x76, 0xf4, 0xae, 0x4c, 0x95, 0x2e, 0xfe, 0xf2, 0xfa, 0x0f, 0x54, 0x19, 0xc0, 0x9c, 0x43)
+			$Entropy = @(0xc8, 0x76, 0xf4, 0xae, 0x4c, 0x95, 0x2e, 0xfe, 0xf2, 0xfa, 0x0f, 0x54, 0x19, 0xc0, 0x9c, 0x43) # Note: entropy is fixed; main security comes from DPAPI CurrentUser scope binding
 			# Convert the token and entropy to byte arrays
 			$TokenBytes = [System.Text.Encoding]::UTF8.GetBytes($Token)
 			$EntropyBytes = [byte[]] $Entropy
@@ -3754,6 +3754,7 @@ Function Processing {
 			[void][System.Reflection.Assembly]::LoadWithPartialName("System.Security")
 			$ProtectedData = [System.Security.Cryptography.ProtectedData]::Protect($TokenBytes, $EntropyBytes, [System.Security.Cryptography.DataProtectionScope]::CurrentUser)
 			$Path = "HKCU:\SOFTWARE\Blizzard Entertainment\Battle.net\Launch Options\OSI"
+			if (-not (Test-Path -Path $Path)) { New-Item -Path $Path -Force | Out-Null }
 			Set-ItemProperty -Path $Path -Name "REGION" -Value $Script:Region.Substring(0, 2).ToUpper()
 			Set-ItemProperty -Path $Path -Name "WEB_TOKEN" -Value $ProtectedData -Type Binary
 		}
@@ -3862,9 +3863,9 @@ Function Processing {
 			$SettingsJSON = ($SettingsProfilePath + "Settings.json")
 			$files = Get-ChildItem -Path $SettingsProfilePath -Filter "settings.*.json"
 			$Counter = 1
-			if ((Test-Path -Path ($SettingsProfilePath+ "Settings" + $id.id + ".json")) -ne $true){#if somehow settings<ID>.json doesn't exist yet make one from the current settings.json file.
+			if ((Test-Path -Path ($SettingsProfilePath+ "Settings" + $Script:AccountID + ".json")) -ne $true){#if somehow settings<ID>.json doesn't exist yet make one from the current settings.json file.
 				try {
-					Copy-Item $SettingsJSON ($SettingsProfilePath + "Settings" + $id.id + ".json") -ErrorAction Stop
+					Copy-Item $SettingsJSON ($SettingsProfilePath + "Settings" + $Script:AccountID + ".json") -ErrorAction Stop
 				}
 				catch {
 					Write-Host "`n Couldn't find settings.json in $SettingsProfilePath" -foregroundcolor red
